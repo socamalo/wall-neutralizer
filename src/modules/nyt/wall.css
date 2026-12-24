@@ -1,0 +1,54 @@
+/*
+ * NYT 付费墙样式层。
+ * 隐藏登录/订阅墙与订阅提示；放开被锁定的滚动；
+ * 给从预加载数据补回正文的列表与链接补最小样式。
+ */
+
+#gateway-content,
+[data-testid="gateway-content"],
+[data-testid="gateway-backdrop"],
+#gateway-exit-advisory,
+[data-testid="onsite-messaging-unit-gateway"],
+[data-testid="inline-message"],
+[data-testid="expanded-dock"],
+[data-nyt-wall-hidden="1"] {
+  display: none !important;
+}
+
+/* 包住整页的外壳：弹墙时 NYT 给它加 css-mcm29f 把整页固定成一屏并裁掉滚动 */
+.vi-gateway-container.css-mcm29f {
+  position: static !important;
+  width: auto !important;
+  height: auto !important;
+  overflow: visible !important;
+}
+
+/* 弹墙时挂在页面上方的暗色渐变遮罩 */
+.vi-gateway-container > .css-gy18b5 {
+  display: none !important;
+}
+
+html[style*="overflow: hidden"],
+html[style*="overflow:hidden"],
+body[style*="overflow: hidden"],
+body[style*="overflow:hidden"] {
+  overflow-y: auto !important;
+}
+
+[data-nyt-wall-article] .nyt-wall-restored-list {
+  margin: 1.2em 0 1.6em;
+  padding-left: 1.4em;
+  font-family: nyt-imperial, georgia, "times new roman", times, serif;
+  font-size: 1.125rem;
+  line-height: 1.6;
+}
+
+[data-nyt-wall-article] .nyt-wall-restored-list li {
+  margin: 0.55em 0;
+}
+
+[data-nyt-wall-article] .nyt-wall-restored-list a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}

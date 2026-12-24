@@ -1,0 +1,31 @@
+/*
+ * 只藏墙和推广位，不动真广告的位置，也不碰诱饵节点
+ * （诱饵的尺寸由 inject.js 用行内 !important 补回来）。
+ */
+
+/* wowhead 自家的“广告太多 / 开会员免广告”提示条 */
+[id*="-premium-ad"],
+.house-cta-container,
+.forever-tool-premium-ad,
+[data-attr="premium-house-ad"] {
+  display: none !important;
+}
+
+/* Blockthrough 的广告恢复提示 */
+[id*="bt-recovery"],
+[class*="bt-recovery"],
+[id*="recovery-message"],
+[class*="recovery-message"],
+iframe[src*="btloader.com/recovery"] {
+  display: none !important;
+}
+
+/* 常见“请关闭广告拦截”弹层 */
+[id*="adblock-wall"],
+[class*="adblock-wall"],
+[id*="adblock-modal"],
+[class*="adblock-modal"],
+[id*="adblock-overlay"],
+[class*="adblock-overlay"] {
+  display: none !important;
+}

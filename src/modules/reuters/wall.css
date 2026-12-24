@@ -1,0 +1,34 @@
+/*
+ * Reuters 付费墙样式层。
+ * 1. 隐藏订阅弹窗与整屏遮罩；
+ * 2. 解除正文容器上的 max-height / overflow 截断；
+ * 3. 页面被弹窗锁滚动时恢复滚动。
+ * 即使 Sophi 决策拦截没有命中，这一层也能把正文放开。
+ */
+
+/* 付费墙弹窗本体与整屏遮罩 */
+[data-testid="PaywallModal"],
+[data-testid="ArticleWall"],
+[data-testid="RegwallModal"],
+[class*="paywall-modal-module"],
+[class*="article-wall-module"] {
+  display: none !important;
+}
+
+[data-testid="Modal"]:has([class*="paywall-modal-module"]),
+[data-testid="Modal"]:has([data-testid="PaywallModal"]),
+[data-testid="Modal"]:has([aria-label*="Subscribe to Reuters"]) {
+  display: none !important;
+}
+
+/* 正文被限制在 150vh 内：恢复完整高度 */
+[class*="regular-article-layout-module__restricted__"] {
+  max-height: none !important;
+  overflow: visible !important;
+}
+
+/* 弹窗库把 html 行内 overflow 设成 hidden 时，恢复滚动 */
+html[style*="overflow: hidden"],
+html[style*="overflow:hidden"] {
+  overflow-y: auto !important;
+}

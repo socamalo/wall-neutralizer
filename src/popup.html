@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      :root { color-scheme: dark; }
+      body {
+        width: 288px;
+        margin: 0;
+        padding: 14px 16px 16px;
+        background: #16171b;
+        color: #e8e8ea;
+        font: 13px/1.55 "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+      }
+      h1 { margin: 0 0 2px; font-size: 14px; font-weight: 600; }
+      .sub { margin: 0 0 14px; color: #8b8d95; font-size: 11.5px; }
+      .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+      .row + .row { margin-top: 10px; }
+      .badge { color: #7ed09a; font-size: 11.5px; }
+      .muted { color: #8b8d95; font-size: 11.5px; }
+      #status { margin-top: 12px; padding: 8px 10px; border-radius: 6px; background: #1e2026; color: #b9bcc4; font-size: 11.5px; min-height: 16px; }
+      #status.ok { color: #7ed09a; }
+      #status.warn { color: #e2b25e; }
+      .hint { margin-top: 10px; color: #8b8d95; font-size: 11px; }
+      .sites { margin-top: 12px; padding-top: 10px; border-top: 1px solid #262830; color: #8b8d95; font-size: 11px; }
+    </style>
+  </head>
+  <body>
+    <h1 id="title">Wall Neutralizer</h1>
+    <p class="sub" id="sub">reuters.com · wowhead.com · nytimes.com</p>
+
+    <div class="row">
+      <span>运行状态</span>
+      <span class="badge">全自动 · 无需开关</span>
+    </div>
+    <div class="row">
+      <span class="muted">当前站点</span>
+      <span id="site" class="muted"></span>
+    </div>
+
+    <div id="status">检测中…</div>
+    <p class="hint" id="hint"></p>
+    <p class="sites">已内置模块：Reuters · Wowhead · NYT</p>
+
+    <script src="sites.js"></script>
+    <script src="popup.js"></script>
+  </body>
+</html>

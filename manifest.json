@@ -1,0 +1,51 @@
+{
+  "manifest_version": 3,
+  "name": "Wall Neutralizer",
+  "version": "2.0.0",
+  "description": "打开站点页面自动去掉挡路的墙：内置 Reuters 付费墙、Wowhead 反广告拦截墙、NYT 付费墙三个模块，无需点击或开关。",
+  "permissions": ["activeTab", "scripting"],
+  "host_permissions": [
+    "*://*.reuters.com/*",
+    "*://*.wowhead.com/*",
+    "*://www.nytimes.com/*"
+  ],
+  "background": {
+    "service_worker": "src/background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["*://*.reuters.com/*"],
+      "js": ["src/modules/reuters/inject.js"],
+      "css": ["src/modules/reuters/wall.css"],
+      "run_at": "document_start",
+      "world": "MAIN",
+      "all_frames": false
+    },
+    {
+      "matches": ["*://*.wowhead.com/*"],
+      "js": ["src/modules/wowhead/inject.js"],
+      "css": ["src/modules/wowhead/wall.css"],
+      "run_at": "document_start",
+      "world": "MAIN",
+      "all_frames": false
+    },
+    {
+      "matches": ["*://www.nytimes.com/*"],
+      "js": ["src/modules/nyt/inject.js"],
+      "css": ["src/modules/nyt/wall.css"],
+      "run_at": "document_start",
+      "world": "MAIN",
+      "all_frames": false
+    }
+  ],
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "Wall Neutralizer",
+    "default_popup": "src/popup.html"
+  }
+}

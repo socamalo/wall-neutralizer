@@ -2,7 +2,7 @@
 
 [English](README.md)
 
-一个 Chrome Manifest V3 扩展（未打包加载），内置四个站点模块，打开页面全自动生效，无需开关、点击或手动注入：
+一个 Chrome Manifest V3 扩展（未打包加载），内置五个站点模块，打开页面全自动生效，无需开关、点击或手动注入：
 
 | 模块 | 站点 | 作用 |
 |---|---|---|
@@ -10,13 +10,14 @@
 | Wowhead | `wowhead.com` | 保留广告拦截的同时去掉反广告拦截墙：改写检测上报、挂检测桩、修复诱饵、隐藏推广位 |
 | NYT | `www.nytimes.com` | 去掉 NYT 登录/订阅墙：拦截计量脚本、改写 onsite-messaging 响应的 `gateway` 单元、解除整页冻结，必要时从 `window.__preloadedData` 补回正文 |
 | Telegraph | `telegraph.co.uk` | 去掉 Telegraph 客户端付费墙：用 declarativeNetRequest 拦截 `martech/js` 与 Piano/Tinypass 脚本，让服务器下发的正文留在 DOM，隐藏付费墙遮罩并解除滚动锁定 |
+| Guardian | `theguardian.com` | 去掉 The Guardian 登录拦截墙（“This is not a paywall”）：隐藏墙节点并覆盖墙自带的 `<style>` 折叠规则，正文完整展开，无需点 × |
 
 ## 安装
 
 1. Chrome 打开 `chrome://extensions`
 2. 打开「开发者模式」
 3. 点「加载已解压的扩展程序」，选本目录
-4. 已打开的 Reuters / Wowhead / NYT / Telegraph 标签页会由后台脚本自动刷新；之后每次访问在 `document_start` 自动注入
+4. 已打开的 Reuters / Wowhead / NYT / Telegraph / Guardian 标签页会由后台脚本自动刷新；之后每次访问在 `document_start` 自动注入
 
 原先单独安装过 `reuters-paywall-neutralizer` 或 `wowhead-wall-neutralizer` 的，请在 `chrome://extensions` 中停用，避免两个扩展同时注入。确认本扩展工作正常后再移除。
 
@@ -25,15 +26,16 @@
 ## 目录
 
 ```
-manifest.json               四个模块各一条静态 content_scripts（document_start，world: MAIN）
+manifest.json               五个模块各一条静态 content_scripts（document_start，world: MAIN）
 src/sites.js                站点注册表：域名匹配、状态属性、弹窗文案
-src/background.js           安装/更新时刷新四个站点已打开的标签页
+src/background.js           安装/更新时刷新所有支持站点已打开的标签页
 src/rules.json              declarativeNetRequest 规则：拦截 Telegraph 的 martech/Piano/Tinypass 脚本
 src/popup.html|js           按当前站点显示运行状态（只读）
 src/modules/reuters/        Reuters 模块
 src/modules/wowhead/        Wowhead 模块
 src/modules/nyt/            NYT 模块
 src/modules/telegraph/      Telegraph 模块
+src/modules/guardian/       Guardian 模块
 icons/                      16/32/48/128
 ```
 
@@ -59,6 +61,16 @@ icons/                      16/32/48/128
 
 这篇文章服务器已经下发完整 HTML（所有段落都在响应和 DOM 里），只是 martech/Piano 脚本在浏览器端决定怎么遮、怎么删，所以拦掉这些脚本就能保留完整正文。
 
+## Guardian 模块做了什么
+
+| 层 | 判定点 | 处理 |
+|---|---|---|
+| 墙节点 | 服务端 HTML 预留 `<div id="sign-in-gate"></div>`；加载数秒后页面把“This is not a paywall / Enter your email to keep reading - for free”登录墙 portal 进去（含 `[data-testid="sign-in-gate-main"]`），部分实验变体直接挂到 `document.body` | CSS + JS 隐藏 `#sign-in-gate`、`[data-testid="sign-in-gate-main"]`、sentinel 等节点。节点保留在 DOM 里不删除，避免页面重渲染时反复挂回，也让 `:has()` 持续生效 |
+| 正文被折叠 | 墙自带 `<style>`：`.article-body-commercial-selector > * { display: none }`，只显示前 3 段和墙；`#sign-in-gate ~ * { display: none }`；前两段还带渐隐 `mask-image` | 仅在 `html:has([data-testid="sign-in-gate-main"])` 时，用 CSS 把 `.article-body-commercial-selector` 的直接子节点恢复为 `display: revert !important` 并清掉 `mask-image`，覆盖墙的折叠规则 |
+| 滚动锁定 | 墙若以整屏遮罩挂载并锁住 `html`/`body`（`overflow: hidden` / `position: fixed`） | JS 移除行内锁定 |
+
+全文本来就在服务端 HTML 与 DOM 里，墙只是浏览器端的注册拦截层把正文折叠起来。隐藏墙并覆盖它的样式即可完整展开正文，不需要点 ×。
+
 ## 实测记录
 
 ### NYT（2026-12-24）
@@ -73,6 +85,12 @@ icons/                      16/32/48/128
 
 - 真实 Chrome 打开 `https://www.telegraph.co.uk/news/2026/12/23/clarksons-choir-to-perform-part-of-kings-christmas-message/`：服务器 HTML 与 DOM 里已有完整正文（所有段落、小标题、图片和图注）；JSON-LD 标注 `isAccessibleForFree: false`，页面加载 `www.telegraph.co.uk/martech/js/*`、`experience.tinypass.com/xbuilder/experience/load` 与 `martech-content/*.json` 在浏览器端执行付费墙。
 - 页面加载了 `martech/js/TGT-1002--paywall-meters-profile/index.js` 与 `TGT-1205--piano-library/index.js`；拦截 `||telegraph.co.uk/martech/js/`、`||tinypass.com/`、`||piano.io/` 即可让付费墙脚本不执行，正文保留在 DOM 中。
+
+### Guardian（2026-12-24）
+
+- 真实 Chrome 打开 `https://www.theguardian.com/science/2026/dec/23/spacex-starlink-ukraine-drone-use` 与 `https://www.theguardian.com/commentisfree/2026/dec/24/harry-potter-hbo-jk-rowling-world-gender-politics`：服务端 HTML 已含完整正文和 `<div id="sign-in-gate"></div>`。加载约 3–5 秒后 React 把“This is not a paywall / Enter your email to keep reading - for free”登录墙 portal 进 `#sign-in-gate`；墙自带 `<style>` 把 `.article-body-commercial-selector` 下除前 3 段和墙以外的子节点全部设成 `display: none`，页面上出现可点的关闭 ×。
+- 即时验证：应用模块 CSS 后 `#sign-in-gate` 与 `[data-testid="sign-in-gate-main"]` 均为 `display: none`，18 段正文全部可见（末段为 “*With Associated Press” / “Jason Okundaye is a Guardian columnist”），前两段渐隐 mask 已清除，文档高度从 `3742px` 恢复到 `4558px`。
+- 展开规则限定在 `html:has([data-testid="sign-in-gate-main"])` 内，没有墙的页面不受影响。
 
 ### Reuters（沿用原扩展）
 

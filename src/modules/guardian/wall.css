@@ -1,0 +1,33 @@
+/*
+ * Guardian 登录拦截墙（sign-in gate）样式层。
+ *
+ * 墙节点由页面脚本在前端渲染进服务端预留的 #sign-in-gate 容器
+ * （部分实验变体直接挂到 document.body）。墙自己带一段 <style>：
+ *   .article-body-commercial-selector > * { display: none; }
+ *   #sign-in-gate, .article-body-commercial-selector p:nth-of-type(-n + 3) { display: block; }
+ *   #sign-in-gate ~ * { display: none; }
+ * 并给前两段加渐隐 mask。
+ *
+ * 这里隐藏墙节点本身，并且只在墙内容存在时把正文子节点恢复为浏览器
+ * 默认显示、去掉 mask。不能删除墙节点：删掉后 :has() 不再匹配，且页面
+ * 重新渲染时还可能再挂回来；留在 DOM 里隐藏即可让页面状态保持稳定。
+ */
+
+#sign-in-gate,
+[data-testid="sign-in-gate-main"],
+[data-testid="sign-in-gate-sentinel"],
+[id*="sign-in-gate"],
+[data-testid*="sign-in-gate"],
+[data-gu-wall-hidden="1"] {
+  display: none !important;
+}
+
+html:has([data-testid="sign-in-gate-main"]) .article-body-commercial-selector > *,
+html:has([data-testid="sign-in-gate-main"]) .article-body-commercial-selector > #sign-in-gate ~ * {
+  display: revert !important;
+}
+
+html:has([data-testid="sign-in-gate-main"]) .article-body-commercial-selector > p {
+  -webkit-mask-image: none !important;
+  mask-image: none !important;
+}

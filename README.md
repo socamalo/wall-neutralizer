@@ -2,7 +2,7 @@
 
 [中文说明](README.zh-CN.md)
 
-A Chrome Manifest V3 extension (loaded unpacked) with four built-in site modules. It runs automatically on page load — no toggle, no clicking, no manual injection.
+A Chrome Manifest V3 extension (loaded unpacked) with five built-in site modules. It runs automatically on page load — no toggle, no clicking, no manual injection.
 
 | Module | Site | What it does |
 |---|---|---|
@@ -10,13 +10,14 @@ A Chrome Manifest V3 extension (loaded unpacked) with four built-in site modules
 | Wowhead | `wowhead.com` | Keeps your ad blocker active while removing the anti-adblock wall: rewrites the detection beacon, stubs detector APIs, fixes the bait element, hides promo slots |
 | NYT | `www.nytimes.com` | Removes the NYT login/subscription wall: blocks metering scripts, rewrites the `gateway` unit of the onsite-messaging response, unfreezes the page, and restores the full body from `window.__preloadedData` when needed |
 | Telegraph | `telegraph.co.uk` | Removes the Telegraph client-side paywall: blocks `martech/js` and Piano/Tinypass scripts via declarativeNetRequest so the server-rendered article body stays in the DOM, hides paywall overlays, and unlocks scrolling |
+| Guardian | `theguardian.com` | Removes The Guardian's sign-in gate (“This is not a paywall”): hides the gate node and overrides its `<style>` so the full article body is shown without clicking the close button |
 
 ## Install
 
 1. Open `chrome://extensions` in Chrome.
 2. Turn on **Developer mode** (top right).
 3. Click **Load unpacked** and select this directory.
-4. Open Reuters / Wowhead / NYT / Telegraph tabs are reloaded automatically by the background script. Every later visit is injected at `document_start`.
+4. Open Reuters / Wowhead / NYT / Telegraph / Guardian tabs are reloaded automatically by the background script. Every later visit is injected at `document_start`.
 
 If you previously installed the standalone `reuters-paywall-neutralizer` or `wowhead-wall-neutralizer` extensions, disable them in `chrome://extensions` so two extensions don't inject at once. Remove them once this extension is confirmed working.
 
@@ -27,13 +28,14 @@ After changing any file in this extension, click the **Reload** button for this 
 ```
 manifest.json               One static content_scripts entry per module (document_start, world: MAIN)
 src/sites.js                Site registry: host matching, status attributes, popup copy
-src/background.js           Reloads open tabs of all four sites on install/update
+src/background.js           Reloads open tabs of all supported sites on install/update
 src/rules.json              declarativeNetRequest rules blocking Telegraph martech/Piano/Tinypass scripts
 src/popup.html|js           Read-only runtime status for the current site
 src/modules/reuters/        Reuters module
 src/modules/wowhead/        Wowhead module
 src/modules/nyt/            NYT module
 src/modules/telegraph/      Telegraph module
+src/modules/guardian/       Guardian module
 icons/                      16/32/48/128
 ```
 
@@ -59,6 +61,16 @@ icons/                      16/32/48/128
 
 The server already sends the complete article HTML for this page (all paragraphs are present in the response and DOM before any gate runs), so blocking the client-side martech/Piano scripts is enough to keep the full text readable.
 
+## What the Guardian module does
+
+| Layer | Detection point | Handling |
+|---|---|---|
+| Gate node | The server HTML reserves `<div id="sign-in-gate"></div>`; a few seconds after load the page portals the gate (`.sign-in-gate` content with `[data-testid="sign-in-gate-main"]`) into it. Some experiment variants mount the gate into `document.body` instead | CSS + JS hide `#sign-in-gate`, `[data-testid="sign-in-gate-main"]`, sentinel and related nodes. The node is kept in the DOM (not removed) so the page does not re-mount it and `:has()` stays active |
+| Collapsed article body | The gate ships its own `<style>`: `.article-body-commercial-selector > * { display: none }`, only the first 3 paragraphs and the gate stay visible; `#sign-in-gate ~ * { display: none }`; the first two paragraphs get a fade `mask-image` | CSS scoped to `html:has([data-testid="sign-in-gate-main"])` forces direct children of `.article-body-commercial-selector` back to `display: revert !important` and clears `mask-image`, overriding the gate's fold rules |
+| Scroll lock | If the gate is mounted as a full-screen overlay and locks `html`/`body` (`overflow: hidden` / `position: fixed`) | JS removes the inline locks |
+
+The full article is already in the server HTML and DOM; the gate is a client-side registration wall that folds it. Hiding the gate and overriding its style restores the full text with no click needed.
+
 ## Test notes
 
 ### NYT (2026-12-24)
@@ -73,6 +85,12 @@ The server already sends the complete article HTML for this page (all paragraphs
 
 - Real Chrome on `https://www.telegraph.co.uk/news/2026/12/23/clarksons-choir-to-perform-part-of-kings-christmas-message/`: the full article (all paragraphs, headings, images and captions) is present in the server HTML and DOM; JSON-LD carries `isAccessibleForFree: false` and the page loads `www.telegraph.co.uk/martech/js/*`, `experience.tinypass.com/xbuilder/experience/load`, and `martech-content/*.json` to run the client-side paywall.
 - The page loads `martech/js/TGT-1002--paywall-meters-profile/index.js` and `TGT-1205--piano-library/index.js`; blocking `||telegraph.co.uk/martech/js/`, `||tinypass.com/`, and `||piano.io/` stops the paywall scripts while the article remains in the DOM.
+
+### Guardian (2026-12-24)
+
+- Real Chrome on `https://www.theguardian.com/science/2026/dec/23/spacex-starlink-ukraine-drone-use` and `https://www.theguardian.com/commentisfree/2026/dec/24/harry-potter-hbo-jk-rowling-world-gender-politics`: the server HTML already contains the full article plus `<div id="sign-in-gate"></div>`. A few seconds after load, React portals the “This is not a paywall / Enter your email to keep reading - for free” gate into `#sign-in-gate`; the gate's own `<style>` hides all `.article-body-commercial-selector` children except the first 3 paragraphs, and the page shows a close × button.
+- Live check: with the module's CSS applied, `#sign-in-gate` and `[data-testid="sign-in-gate-main"]` are `display: none`, all 18 article paragraphs are visible (last paragraph “*With Associated Press” / “Jason Okundaye is a Guardian columnist”), the first two paragraphs have no mask, and the document height grows from `3742px` to `4558px`.
+- The override is scoped to `html:has([data-testid="sign-in-gate-main"])`, so pages without the gate are untouched.
 
 ### Reuters (inherited from the original extension)
 

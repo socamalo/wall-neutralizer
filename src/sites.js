@@ -60,4 +60,17 @@ globalThis.WALL_SITES = [
       return `已生效：隐藏墙 ${state.wallsHidden || 0} 个 · 解除锁定 ${state.unlocked || 0} 次 · 付费墙脚本已拦截。`;
     },
   },
+  {
+    id: 'guardian',
+    name: 'Guardian Sign-In Gate Neutralizer',
+    siteLabel: 'theguardian.com',
+    sub: 'theguardian.com · 打开文章自动去掉登录拦截墙',
+    hostRe: /^https?:\/\/([a-z0-9-]+\.)?theguardian\.com\//i,
+    matches: ['*://*.theguardian.com/*'],
+    statusAttr: 'data-guardian-wall',
+    hint: '加载扩展时自动刷新已打开的 Guardian 标签页，之后每次访问自动生效。',
+    summary(state) {
+      return `已生效：隐藏登录墙节点 ${state.wallsHidden || 0} 个 · 展开正文 · 解除锁定 ${state.unlocked || 0} 次。`;
+    },
+  },
 ];

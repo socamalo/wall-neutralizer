@@ -1,14 +1,15 @@
 {
   "manifest_version": 3,
   "name": "Wall Neutralizer",
-  "version": "2.1.0",
-  "description": "打开站点页面自动去掉挡路的墙：内置 Reuters、Wowhead、NYT、Telegraph 四个模块，无需点击或开关。",
+  "version": "2.2.0",
+  "description": "打开站点页面自动去掉挡路的墙：内置 Reuters、Wowhead、NYT、Telegraph、Guardian 五个模块，无需点击或开关。",
   "permissions": ["activeTab", "scripting", "declarativeNetRequest"],
   "host_permissions": [
     "*://*.reuters.com/*",
     "*://*.wowhead.com/*",
     "*://www.nytimes.com/*",
-    "*://*.telegraph.co.uk/*"
+    "*://*.telegraph.co.uk/*",
+    "*://*.theguardian.com/*"
   ],
   "background": {
     "service_worker": "src/background.js"
@@ -51,6 +52,14 @@
       "matches": ["*://*.telegraph.co.uk/*"],
       "js": ["src/modules/telegraph/inject.js"],
       "css": ["src/modules/telegraph/wall.css"],
+      "run_at": "document_start",
+      "world": "MAIN",
+      "all_frames": false
+    },
+    {
+      "matches": ["*://*.theguardian.com/*"],
+      "js": ["src/modules/guardian/inject.js"],
+      "css": ["src/modules/guardian/wall.css"],
       "run_at": "document_start",
       "world": "MAIN",
       "all_frames": false

@@ -24,8 +24,8 @@ async function refresh() {
 
   if (!site) {
     $('site').textContent = '不在已支持的站点';
-    $('hint').textContent = '已支持：reuters.com、wowhead.com、nytimes.com、telegraph.co.uk。';
-    setStatus('打开 Reuters、Wowhead、NYT 或 Telegraph 页面后自动生效。');
+    $('hint').textContent = '已支持：reuters.com、wowhead.com、nytimes.com、telegraph.co.uk、theguardian.com。';
+    setStatus('打开 Reuters、Wowhead、NYT、Telegraph 或 Guardian 页面后自动生效。');
     return;
   }
 

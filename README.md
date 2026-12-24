@@ -1,64 +1,66 @@
 # Wall Neutralizer
 
-一个 Chrome MV3 扩展（Manifest V3，未打包加载），内置三个站点模块，打开页面全自动生效、无需开关或手动注入：
+[中文说明](README.zh-CN.md)
 
-| 模块 | 站点 | 作用 |
+A Chrome Manifest V3 extension (loaded unpacked) with three built-in site modules. It runs automatically on page load — no toggle, no clicking, no manual injection.
+
+| Module | Site | What it does |
 |---|---|---|
-| Reuters | `reuters.com` | 去掉 Sophi 付费墙：拦决策接口、隐藏订阅弹窗、解除正文截断与滚动锁定 |
-| Wowhead | `wowhead.com` | 保留广告拦截的同时去掉反广告拦截墙：改写检测上报、挂检测桩、修复诱饵、隐藏推广位 |
-| NYT | `www.nytimes.com` | 去掉 NYT 登录/订阅墙：拦计量脚本、改写 onsite-messaging 的 gateway 单元、解除整页冻结、必要时从 `window.__preloadedData` 补回正文 |
+| Reuters | `reuters.com` | Removes the Sophi paywall: intercepts the decision API, hides subscription modals, restores truncated article body and unlocks scrolling |
+| Wowhead | `wowhead.com` | Keeps your ad blocker active while removing the anti-adblock wall: rewrites the detection beacon, stubs detector APIs, fixes the bait element, hides promo slots |
+| NYT | `www.nytimes.com` | Removes the NYT login/subscription wall: blocks metering scripts, rewrites the `gateway` unit of the onsite-messaging response, unfreezes the page, and restores the full body from `window.__preloadedData` when needed |
 
-## 安装
+## Install
 
-1. Chrome 打开 `chrome://extensions`
-2. 打开「开发者模式」
-3. 点「加载已解压的扩展程序」，选本目录
-4. 已打开的 Reuters / Wowhead / NYT 标签页会由后台脚本自动刷新；之后每次访问在 `document_start` 自动注入
+1. Open `chrome://extensions` in Chrome.
+2. Turn on **Developer mode** (top right).
+3. Click **Load unpacked** and select this directory.
+4. Open Reuters / Wowhead / NYT tabs are reloaded automatically by the background script. Every later visit is injected at `document_start`.
 
-原先单独安装的 `reuters-paywall-neutralizer` 与 `wowhead-wall-neutralizer` 请在 `chrome://extensions` 中停用，避免两个扩展同时注入。确认本扩展工作正常后再移除。
+If you previously installed the standalone `reuters-paywall-neutralizer` or `wowhead-wall-neutralizer` extensions, disable them in `chrome://extensions` so two extensions don't inject at once. Remove them once this extension is confirmed working.
 
-修改扩展文件后，必须在 `chrome://extensions` 里点本扩展的「重新加载」按钮，再刷新页面，新的脚本才会生效。
+After changing any file in this extension, click the **Reload** button for this extension on `chrome://extensions`, then refresh the page. Chrome does not re-read unpacked extension files automatically.
 
-## 目录
+## Layout
 
 ```
-manifest.json               三个模块各一条静态 content_scripts（document_start，world: MAIN）
-src/sites.js                站点注册表：域名匹配、状态属性、弹窗文案
-src/background.js           安装/更新时刷新三个站点已打开的标签页
-src/popup.html|js           按当前站点显示运行状态（只读）
-src/modules/reuters/        Reuters 模块
-src/modules/wowhead/        Wowhead 模块
-src/modules/nyt/            NYT 模块
+manifest.json               One static content_scripts entry per module (document_start, world: MAIN)
+src/sites.js                Site registry: host matching, status attributes, popup copy
+src/background.js           Reloads open tabs of all three sites on install/update
+src/popup.html|js           Read-only runtime status for the current site
+src/modules/reuters/        Reuters module
+src/modules/wowhead/        Wowhead module
+src/modules/nyt/            NYT module
 icons/                      16/32/48/128
 ```
 
-## NYT 模块做了什么
+## What the NYT module does
 
-| 层 | 判定点 | 处理 |
+| Layer | Detection point | Handling |
 |---|---|---|
-| 拦截计量脚本 | `meter-svc.nytimes.com/*.js` | 返回 200 空脚本 |
-| 改写弹墙决策 | 加载几秒后 `POST /svc/onsite-messaging/query`（`getOnsiteMessaging`），响应里 `units[].name === "gateway"`、`messages` 含 `AUTH_LOGIN_MODAL_*` 时 `canShow: true` | 在 `fetch` 响应里把这些单元的 `canShow` 改成 `false`，登录墙从源头不渲染 |
-| 解除整页冻结 | 弹墙时 NYT 给包住整页的外壳 `.vi-gateway-container` 加 `css-mcm29f`（`position:fixed; overflow:hidden; height:100%`） | 移除该类并用 CSS `!important` 兜底恢复静态文档流；注意 `.vi-gateway-container` 是整页容器，不能隐藏 |
-| 隐藏弹窗与暗色遮罩 | `#gateway-content`、`[data-testid="gateway-backdrop"]`、`#gateway-exit-advisory`、`.css-gy18b5`（暗色渐变层） | CSS + JS 隐藏 |
-| 解锁内容 | `#site-content` / `section.meteredContent` 被加 `inert`、`aria-hidden`、`data-paywall-inert` | 移除这些属性，恢复滚动 |
-| 补回正文 | 页面只在 DOM 里渲染前几段、末尾放 “Subscribe to The Times…” 时，完整文章仍在 `window.__preloadedData.loaderData.data.article.sprinkledBody.content` | 把 DOM 里缺失的段落、列表按顺序用页面自己的数据补回正文列，并隐藏订阅提示 |
+| Metering script | `meter-svc.nytimes.com/*.js` | Returns a 200 empty script |
+| Gate decision rewrite | A few seconds after load, the page sends `POST /svc/onsite-messaging/query` (`getOnsiteMessaging`). In the response, a unit with `name: "gateway"` and `messages` containing `AUTH_LOGIN_MODAL_*` has `canShow: true` | In the `fetch` response, set `canShow: false` on those units so the login wall is never rendered |
+| Unfreeze page | When the wall triggers, NYT adds `css-mcm29f` (`position: fixed; overflow: hidden; height: 100%`) to the whole-page wrapper `.vi-gateway-container` | Remove that class, with a CSS `!important` fallback restoring normal document flow. Note: `.vi-gateway-container` wraps the whole page and must not be hidden |
+| Hide modal and dim layer | `#gateway-content`, `[data-testid="gateway-backdrop"]`, `#gateway-exit-advisory`, `.css-gy18b5` (dark gradient layer) | Hidden via CSS + JS |
+| Unlock content | `#site-content` / `section.meteredContent` get `inert`, `aria-hidden`, `data-paywall-inert` | Remove these attributes and restore scrolling |
+| Restore body | When the DOM renders only the first few paragraphs plus "Subscribe to The Times…", the full article is still in `window.__preloadedData.loaderData.data.article.sprinkledBody.content` | Re-insert missing paragraphs and lists in order into the article column using the page's own data, and hide the subscription note |
 
-## 实测记录
+## Test notes
 
-### NYT（2026-12-24）
+### NYT (2026-12-24)
 
-- 真实 Chrome（带 NYT 未订阅状态）打开 `https://www.nytimes.com/2026/12/23/magazine/ai-talking-chatbots-language.html`：服务器下发的 HTML 里 `section.meteredContent` 只渲染了前 4 段正文和一条 “Subscribe to The Times to read as many articles as you like.”；但内联脚本里的 `window.__preloadedData` 带有完整文章结构（17 个正文段落、研究列表等）。同时 `<main id="site-content">` 与正文 section 被加 `inert`、`aria-hidden`、`data-paywall-inert`，页面还有 `#gateway-content` 与 `[data-testid="gateway-backdrop"]`。
-- 打开 `https://www.nytimes.com/2026/12/23/business/tahnoon-uae-world-liberty-financial.html`：页面先完整渲染全文约 5 秒，随后页面发 `POST /svc/onsite-messaging/query`（`operationName: getOnsiteMessaging`，响应约 177 KB），其中 `data.onsiteMessaging.units` 的 `gateway` 单元 `canShow: true`（message 类型 `AUTH_LOGIN_MODAL_ALWAYS_FREE_V2`）。之后 NYT 给 `.vi-gateway-container` 加 `css-mcm29f`、插入 `.css-gy18b5` 暗色渐变层并把内容设为 `inert`，表现就是整页变暗、无法滚动。
-- 在真实页面即时验证：去掉 `css-mcm29f` 并隐藏 `.css-gy18b5` 后，文档高度从 `937px` 恢复为 `7097px`，`window.scrollTo(0, 800)` 生效，可正常滚动。
-- 响应改写规则在真实接口返回值上验证：只把 `gateway`（及其他显式 regwall/login 单元）的 `canShow` 置为 `false`。
-- 此前第一版曾误隐藏 `.vi-gateway-container` 导致 NYT 全站白屏，已从 JS 与 CSS 中移除该选择器。
+- In real Chrome (not logged in) at `https://www.nytimes.com/2026/12/23/magazine/ai-talking-chatbots-language.html`: the server HTML renders only the first 4 body paragraphs inside `section.meteredContent` plus a “Subscribe to The Times to read as many articles as you like.” note. The inline script's `window.__preloadedData` still contains the full article structure (17 body paragraphs, study list, etc.). Meanwhile `<main id="site-content">` and the article section carry `inert`, `aria-hidden`, `data-paywall-inert`, and the page also mounts `#gateway-content` and `[data-testid="gateway-backdrop"]`.
+- At `https://www.nytimes.com/2026/12/23/business/tahnoon-uae-world-liberty-financial.html`: the page renders the full article for about 5 seconds, then sends `POST /svc/onsite-messaging/query` (`operationName: getOnsiteMessaging`, response ~177 KB). In `data.onsiteMessaging.units`, the `gateway` unit has `canShow: true` (message type `AUTH_LOGIN_MODAL_ALWAYS_FREE_V2`). NYT then adds `css-mcm29f` to `.vi-gateway-container`, inserts the `.css-gy18b5` dark gradient layer, and marks content `inert` — the page dims and stops scrolling.
+- Live page check: after removing `css-mcm29f` and hiding `.css-gy18b5`, document height returned from `937px` to `7097px` and `window.scrollTo(0, 800)` worked.
+- The response rewrite rule was verified against the real API response: only `gateway` (and explicit regwall/login units) get `canShow: false`.
+- An earlier version mistakenly hid `.vi-gateway-container`, causing white pages across all of NYT. That selector has been removed from both JS and CSS.
 
-### Reuters（沿用原扩展）
+### Reuters (inherited from the original extension)
 
-- 真实 Reuters 文章页：Sophi `paywall.sophi.io/hosts/www.reuters.com/decisions/me` 返回 `outcome.wallType: "paywall"`，页面加 `restricted` 类并挂订阅弹窗；拦截决策、隐藏弹窗、解除截断后 14 段正文完整可读。
-- 独立浏览器加载验证 fetch 与 XHR 两条决策请求路径均返回 `wallVisibility: never`。
+- On a real Reuters article: Sophi `paywall.sophi.io/hosts/www.reuters.com/decisions/me` returned `outcome.wallType: "paywall"`, the page added the `restricted` class and mounted the subscription modal. After intercepting the decision, hiding the modal, and removing the truncation, all 14 body paragraphs were readable.
+- Verified in a standalone browser that both fetch and XHR decision request paths return `wallVisibility: never`.
 
-### Wowhead（沿用原扩展）
+### Wowhead (inherited from the original extension)
 
-- 真实 Chrome 带 Adblock Plus 打开 `forever/cn/talent-calc`、`forever/world-map` 与首页：`__wowheadWallNeutralizer === true`、`googlefc.getAdBlockerStatus() === 1`、`__whAdblockRailDebug.detected === false`、诱饵变为 `whn-bait` 1×1、推广位 `display:none`。
-- 独立 Edge 同结构页面验证 fetch / XHR 的 `/page-ok?...&b=1` 均改写为 `b=0`。
+- Real Chrome with Adblock Plus on `forever/cn/talent-calc`, `forever/world-map`, and the homepage: `__wowheadWallNeutralizer === true`, `googlefc.getAdBlockerStatus() === 1`, `__whAdblockRailDebug.detected === false`, the bait became `whn-bait` at 1×1, and promo slots were `display:none`.
+- Verified in standalone Edge on a matching page structure that `/page-ok?...&b=1` was rewritten to `b=0` over both fetch and XHR.

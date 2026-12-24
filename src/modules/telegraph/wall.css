@@ -1,0 +1,36 @@
+/*
+ * Telegraph 付费墙样式层。
+ * 隐藏 Piano / Martech 的付费墙弹窗与遮罩，放开滚动锁定，
+ * 保证正文容器不被隐藏或截断。
+ */
+
+.martech-modal-component-overlay,
+.martech-int-hardmodal-overlay,
+.martech-hardmodal-overlay,
+.tp-modal,
+.tp-backdrop,
+.tp-iframe-wrapper,
+iframe[src*="tinypass.com"],
+iframe[src*="piano.io"],
+[data-tg-wall-hidden="1"] {
+  display: none !important;
+}
+
+html[style*="overflow: hidden"],
+html[style*="overflow:hidden"],
+body[style*="overflow: hidden"],
+body[style*="overflow:hidden"] {
+  overflow-y: auto !important;
+}
+
+html, body {
+  overflow-y: auto !important;
+}
+
+.articleBodyText,
+.article-body-text,
+[data-test="article-body-text"] {
+  display: block !important;
+  max-height: none !important;
+  overflow: visible !important;
+}

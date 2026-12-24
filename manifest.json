@@ -1,16 +1,26 @@
 {
   "manifest_version": 3,
   "name": "Wall Neutralizer",
-  "version": "2.0.0",
-  "description": "打开站点页面自动去掉挡路的墙：内置 Reuters 付费墙、Wowhead 反广告拦截墙、NYT 付费墙三个模块，无需点击或开关。",
-  "permissions": ["activeTab", "scripting"],
+  "version": "2.1.0",
+  "description": "打开站点页面自动去掉挡路的墙：内置 Reuters、Wowhead、NYT、Telegraph 四个模块，无需点击或开关。",
+  "permissions": ["activeTab", "scripting", "declarativeNetRequest"],
   "host_permissions": [
     "*://*.reuters.com/*",
     "*://*.wowhead.com/*",
-    "*://www.nytimes.com/*"
+    "*://www.nytimes.com/*",
+    "*://*.telegraph.co.uk/*"
   ],
   "background": {
     "service_worker": "src/background.js"
+  },
+  "declarative_net_request": {
+    "rule_resources": [
+      {
+        "id": "telegraph_rules",
+        "enabled": true,
+        "path": "src/rules.json"
+      }
+    ]
   },
   "content_scripts": [
     {
@@ -33,6 +43,14 @@
       "matches": ["*://www.nytimes.com/*"],
       "js": ["src/modules/nyt/inject.js"],
       "css": ["src/modules/nyt/wall.css"],
+      "run_at": "document_start",
+      "world": "MAIN",
+      "all_frames": false
+    },
+    {
+      "matches": ["*://*.telegraph.co.uk/*"],
+      "js": ["src/modules/telegraph/inject.js"],
+      "css": ["src/modules/telegraph/wall.css"],
       "run_at": "document_start",
       "world": "MAIN",
       "all_frames": false

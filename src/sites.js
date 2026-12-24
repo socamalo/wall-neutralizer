@@ -47,4 +47,17 @@ globalThis.WALL_SITES = [
       return `已生效：补回正文 ${state.paragraphsRestored || 0} 段 · 隐藏墙 ${state.wallsHidden || 0} 个 · 解除锁定 ${state.unlocked || 0} 次 · 改写接口 ${state.requestsRewritten || 0} 次。`;
     },
   },
+  {
+    id: 'telegraph',
+    name: 'Telegraph Paywall Neutralizer',
+    siteLabel: 'telegraph.co.uk',
+    sub: 'telegraph.co.uk · 打开文章自动去掉付费墙',
+    hostRe: /^https?:\/\/([a-z0-9-]+\.)?telegraph\.co\.uk\//i,
+    matches: ['*://*.telegraph.co.uk/*'],
+    statusAttr: 'data-telegraph-wall',
+    hint: '加载扩展时自动刷新已打开的 Telegraph 标签页，之后每次访问自动生效。',
+    summary(state) {
+      return `已生效：隐藏墙 ${state.wallsHidden || 0} 个 · 解除锁定 ${state.unlocked || 0} 次 · 付费墙脚本已拦截。`;
+    },
+  },
 ];

@@ -2,20 +2,21 @@
 
 [中文说明](README.zh-CN.md)
 
-A Chrome Manifest V3 extension (loaded unpacked) with three built-in site modules. It runs automatically on page load — no toggle, no clicking, no manual injection.
+A Chrome Manifest V3 extension (loaded unpacked) with four built-in site modules. It runs automatically on page load — no toggle, no clicking, no manual injection.
 
 | Module | Site | What it does |
 |---|---|---|
 | Reuters | `reuters.com` | Removes the Sophi paywall: intercepts the decision API, hides subscription modals, restores truncated article body and unlocks scrolling |
 | Wowhead | `wowhead.com` | Keeps your ad blocker active while removing the anti-adblock wall: rewrites the detection beacon, stubs detector APIs, fixes the bait element, hides promo slots |
 | NYT | `www.nytimes.com` | Removes the NYT login/subscription wall: blocks metering scripts, rewrites the `gateway` unit of the onsite-messaging response, unfreezes the page, and restores the full body from `window.__preloadedData` when needed |
+| Telegraph | `telegraph.co.uk` | Removes the Telegraph client-side paywall: blocks `martech/js` and Piano/Tinypass scripts via declarativeNetRequest so the server-rendered article body stays in the DOM, hides paywall overlays, and unlocks scrolling |
 
 ## Install
 
 1. Open `chrome://extensions` in Chrome.
 2. Turn on **Developer mode** (top right).
 3. Click **Load unpacked** and select this directory.
-4. Open Reuters / Wowhead / NYT tabs are reloaded automatically by the background script. Every later visit is injected at `document_start`.
+4. Open Reuters / Wowhead / NYT / Telegraph tabs are reloaded automatically by the background script. Every later visit is injected at `document_start`.
 
 If you previously installed the standalone `reuters-paywall-neutralizer` or `wowhead-wall-neutralizer` extensions, disable them in `chrome://extensions` so two extensions don't inject at once. Remove them once this extension is confirmed working.
 
@@ -26,11 +27,13 @@ After changing any file in this extension, click the **Reload** button for this 
 ```
 manifest.json               One static content_scripts entry per module (document_start, world: MAIN)
 src/sites.js                Site registry: host matching, status attributes, popup copy
-src/background.js           Reloads open tabs of all three sites on install/update
+src/background.js           Reloads open tabs of all four sites on install/update
+src/rules.json              declarativeNetRequest rules blocking Telegraph martech/Piano/Tinypass scripts
 src/popup.html|js           Read-only runtime status for the current site
 src/modules/reuters/        Reuters module
 src/modules/wowhead/        Wowhead module
 src/modules/nyt/            NYT module
+src/modules/telegraph/      Telegraph module
 icons/                      16/32/48/128
 ```
 
@@ -45,6 +48,17 @@ icons/                      16/32/48/128
 | Unlock content | `#site-content` / `section.meteredContent` get `inert`, `aria-hidden`, `data-paywall-inert` | Remove these attributes and restore scrolling |
 | Restore body | When the DOM renders only the first few paragraphs plus "Subscribe to The Times…", the full article is still in `window.__preloadedData.loaderData.data.article.sprinkledBody.content` | Re-insert missing paragraphs and lists in order into the article column using the page's own data, and hide the subscription note |
 
+## What the Telegraph module does
+
+| Layer | Detection point | Handling |
+|---|---|---|
+| Block paywall scripts | Telegraph loads `www.telegraph.co.uk/martech/js/core.min.js`, `TGT-1002--paywall-meters-profile/index.js`, `TGT-1205--piano-library/index.js`, `experience.tinypass.com/...`, and Piano/Tinypass iframes | `src/rules.json` declarativeNetRequest rules block `||telegraph.co.uk/martech/js/`, `||tinypass.com/`, and `||piano.io/` (script / sub_frame / xmlhttprequest) |
+| Hide overlays | `.martech-modal-component-overlay`, `.martech-int-hardmodal-overlay`, `.tp-modal`, `.tp-backdrop`, `.tp-iframe-wrapper`, Tinypass/Piano iframes | CSS + JS fallback |
+| Unlock scrolling | Inline `overflow: hidden` / `position: fixed` on `html` / `body` added when the hard modal appears | JS removes inline locks; CSS forces `overflow-y: auto` |
+| Keep body visible | `.articleBodyText`, `.article-body-text`, `[data-test="article-body-text"]` | CSS keeps them block-level, unclipped, with `max-height: none` |
+
+The server already sends the complete article HTML for this page (all paragraphs are present in the response and DOM before any gate runs), so blocking the client-side martech/Piano scripts is enough to keep the full text readable.
+
 ## Test notes
 
 ### NYT (2026-12-24)
@@ -54,6 +68,11 @@ icons/                      16/32/48/128
 - Live page check: after removing `css-mcm29f` and hiding `.css-gy18b5`, document height returned from `937px` to `7097px` and `window.scrollTo(0, 800)` worked.
 - The response rewrite rule was verified against the real API response: only `gateway` (and explicit regwall/login units) get `canShow: false`.
 - An earlier version mistakenly hid `.vi-gateway-container`, causing white pages across all of NYT. That selector has been removed from both JS and CSS.
+
+### Telegraph (2026-12-24)
+
+- Real Chrome on `https://www.telegraph.co.uk/news/2026/12/23/clarksons-choir-to-perform-part-of-kings-christmas-message/`: the full article (all paragraphs, headings, images and captions) is present in the server HTML and DOM; JSON-LD carries `isAccessibleForFree: false` and the page loads `www.telegraph.co.uk/martech/js/*`, `experience.tinypass.com/xbuilder/experience/load`, and `martech-content/*.json` to run the client-side paywall.
+- The page loads `martech/js/TGT-1002--paywall-meters-profile/index.js` and `TGT-1205--piano-library/index.js`; blocking `||telegraph.co.uk/martech/js/`, `||tinypass.com/`, and `||piano.io/` stops the paywall scripts while the article remains in the DOM.
 
 ### Reuters (inherited from the original extension)
 
